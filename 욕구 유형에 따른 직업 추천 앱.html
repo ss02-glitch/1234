@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>욕구 기반 직업 추천 앱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 800px;
+        }
+        .card {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .input-group label {
+            font-weight: 600;
+        }
+        .select-box {
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            background-color: #f9fafb;
+            color: #1f2937;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="container mx-auto p-8 bg-gray-50 rounded-xl shadow-lg">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">나에게 맞는 직업 찾기</h1>
+        <p class="text-center text-gray-600 mb-8">윌리엄 글라서의 5가지 욕구(생존, 사랑, 힘, 자유, 즐거움)를 바탕으로 직업을 추천받아 보세요.</p>
+
+        <div class="bg-white card p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">나의 욕구 순위 (1~3순위 선택)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="input-group">
+                    <label for="first-priority" class="block text-gray-700 mb-2">1순위</label>
+                    <select id="first-priority" class="w-full select-box" onchange="updateOptions()">
+                        <option value="">선택하세요</option>
+                        <option value="1">1. 생존의 욕구</option>
+                        <option value="2">2. 사랑의 욕구</option>
+                        <option value="3">3. 힘의 욕구</option>
+                        <option value="4">4. 자유의 욕구</option>
+                        <option value="5">5. 즐거움의 욕구</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="second-priority" class="block text-gray-700 mb-2">2순위</label>
+                    <select id="second-priority" class="w-full select-box" onchange="updateOptions()">
+                        <option value="">선택하세요</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label for="third-priority" class="block text-gray-700 mb-2">3순위</label>
+                    <select id="third-priority" class="w-full select-box" onchange="updateOptions()">
+                        <option value="">선택하세요</option>
+                    </select>
+                </div>
+            </div>
+            <button id="recommend-btn" class="mt-6 w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition-all shadow-md active:scale-95 disabled:bg-gray-400" onclick="recommendJob()" disabled>
+                직업 추천받기
+            </button>
+        </div>
+
+        <div id="result-container" class="bg-white card p-6 hidden">
+            <h2 class="text-xl font-semibold mb-4 text-gray-700">나에게 맞는 직업 추천</h2>
+            <div id="recommendation-list">
+                <!-- 추천 직업 목록이 여기에 동적으로 추가됩니다. -->
+            </div>
+        </div>
+
+        <div id="modal-container" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-lg p-6 max-w-sm w-full shadow-xl text-center">
+                <p id="modal-message" class="text-gray-800 text-lg font-semibold mb-4"></p>
+                <button onclick="closeModal()" class="py-2 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 직업 데이터를 정의합니다. 각 직업은 윌리엄 글라서의 5가지 욕구와 연결됩니다.
+        // 1: 생존, 2: 사랑, 3: 힘, 4: 자유, 5: 즐거움
+        const jobData = [
+            // 생존의 욕구 (안정성, 규칙 준수)
+            { id: 1, name: '공무원', needs: [1], 
+              reason: '공무원은 안정적인 직업 환경, 규칙적인 근무, 예측 가능한 소득을 제공하여 생존의 욕구를 강력하게 만족시킵니다.', 
+              process: '공무원 공개채용 시험 준비(필기, 면접), 관련 학과 전공 또는 자격증 취득.' },
+            { id: 2, name: '회계사', needs: [1],
+              reason: '회계사는 정확한 재무 관리를 통해 조직의 안정성을 높이고, 높은 전문성을 바탕으로 안정적인 직업 생활을 유지할 수 있습니다.',
+              process: '공인회계사 시험 준비(객관식, 주관식), 경영학과 등 상경계열 학과 전공.' },
+            { id: 3, name: '은행원', needs: [1],
+              reason: '은행원은 안정적인 금융 환경에서 고객의 자산을 관리하며, 예측 가능한 직장 생활과 보상을 얻을 수 있어 생존의 욕구를 충족합니다.',
+              process: '금융 관련 자격증 취득(금융자산관리사 등), 은행별 공채 시험 준비, 관련 전공(경영, 경제 등) 이수.' },
+            { id: 4, name: '약사', needs: [1],
+              reason: '약사는 전문적인 지식을 활용하여 환자의 건강을 지키는 안정적인 직업입니다. 약국, 병원 등 다양한 환경에서 안정적인 근무가 가능합니다.',
+              process: '약학대학(6년제) 입학 및 졸업, 약사고시 합격 후 면허 취득.' },
+            { id: 5, name: '연구원', needs: [1, 5],
+              reason: '연구원은 안정적인 환경에서 새로운 지식을 탐구하고 발견하는 즐거움을 동시에 느낄 수 있어 생존과 즐거움의 욕구를 함께 만족시킵니다.',
+              process: '과학, 공학 등 관련 전공으로 석사 또는 박사 학위 취득.' },
+            
+            // 사랑의 욕구 (관계, 배려, 봉사)
+            { id: 6, name: '상담사', needs: [2],
+              reason: '상담사는 타인의 감정과 고민에 공감하고 도움을 주는 역할을 통해 사랑의 욕구를 충족시킬 수 있습니다.',
+              process: '심리학, 상담학 등 관련 학과 졸업, 국가자격증(예: 청소년상담사, 전문상담교사) 취득, 석사 이상 학위.' },
+            { id: 7, name: '사회복지사', needs: [2],
+              reason: '사회복지사는 도움이 필요한 사람들을 직접 돕고 소통하며, 공동체에 기여하는 과정에서 깊은 유대감과 사랑의 욕구를 느낄 수 있습니다.',
+              process: '사회복지학과 졸업, 사회복지사 1급 또는 2급 자격증 취득.' },
+            { id: 8, name: '간호사', needs: [2, 1],
+              reason: '간호사는 환자를 돌보고 위로하는 봉사 활동을 통해 사랑의 욕구를 만족시키며, 병원이라는 안정적인 환경에서 일하며 생존의 욕구도 함께 충족합니다.',
+              process: '간호학과 졸업, 간호사 국가고시 합격 후 면허 취득.' },
+            { id: 9, name: '유치원 교사', needs: [2, 5],
+              reason: '유치원 교사는 아이들과 함께 놀고 소통하며 관계를 형성하는 즐거움을 느끼고, 아이들을 돌보는 과정에서 사랑의 욕구를 만족시킵니다.',
+              process: '유아교육과 졸업, 유치원 정교사 자격증 취득.' },
+            { id: 10, name: '승무원', needs: [2],
+              reason: '승무원은 다양한 사람들과 만나고 소통하며 서비스를 제공하는 과정에서 사랑의 욕구를 충족시키고, 고객과의 긍정적인 관계를 통해 보람을 느낍니다.',
+              process: '항공운항과, 관광경영학과 등 관련 학과 졸업, 외국어 능력 향상.' },
+            
+            // 힘의 욕구 (영향력, 리더십, 인정)
+            { id: 11, name: '변호사', needs: [3],
+              reason: '변호사는 법적 지식을 바탕으로 의뢰인의 문제를 해결하며 사회에 영향력을 행사함으로써 힘의 욕구를 만족시킵니다.',
+              process: '법학전문대학원(로스쿨) 입학 및 졸업, 변호사 시험 합격.' },
+            { id: 12, name: '정치인', needs: [3],
+              reason: '정치인은 정책을 만들고 사회를 변화시키는 과정에서 강력한 영향력을 행사하며, 대중으로부터 인정을 받음으로써 힘의 욕구를 충족합니다.',
+              process: '사회과학 계열 학과 전공, 선거 운동, 정치 관련 경험 축적.' },
+            { id: 13, name: '기업가/CEO', needs: [3, 4],
+              reason: '기업가나 CEO는 자신의 비전으로 조직을 이끌고 성공을 이루며, 그 과정에서 강력한 리더십을 발휘하고 자유롭게 결정할 수 있습니다.',
+              process: '경영, 경제 등 관련 학과 전공, 실무 경험, 창업 또는 경영자 교육 이수.' },
+            { id: 14, name: '경찰', needs: [3, 1],
+              reason: '경찰은 사회의 질서와 안전을 유지하는 중요한 역할을 수행하며, 그 과정에서 힘을 행사하고 동시에 안정적인 직업을 유지합니다.',
+              process: '경찰공무원 시험 준비, 경찰행정학과 전공 또는 무도 특채.' },
+            { id: 15, name: '교수', needs: [3, 5],
+              reason: '교수는 학문 분야의 전문가로서 학생과 사회에 지적 영향력을 행사하며, 동시에 연구를 통해 새로운 지식을 탐구하는 즐거움을 누립니다.',
+              process: '관련 학과 석사 및 박사 학위 취득, 논문 발표, 연구 실적 쌓기.' },
+            
+            // 자유의 욕구 (자율성, 창의성, 호기심)
+            { id: 16, name: '프리랜서 디자이너', needs: [4, 5],
+              reason: '프리랜서 디자이너는 자신의 시간과 공간을 자유롭게 활용하며 창의적인 결과물을 만들어내는 과정에서 자유와 즐거움의 욕구를 충족합니다.',
+              process: '디자인 관련 학과 전공, 포트폴리오 제작, 실무 경험을 쌓은 후 프리랜서로 전향.' },
+            { id: 17, name: '작가', needs: [4],
+              reason: '작가는 정해진 틀 없이 자유롭게 글을 쓰며 자신의 세계관을 표현하고, 이를 통해 자유의 욕구를 가장 크게 만족시킵니다.',
+              process: '국문학, 문예창작과 등 관련 전공, 꾸준한 집필 활동, 공모전 참가.' },
+            { id: 18, name: '개발자', needs: [4, 5],
+              reason: '개발자는 스스로 문제를 정의하고 창의적인 방식으로 해결하는 자율성을 가지며, 새로운 기술을 배우는 즐거움을 통해 자유와 즐거움의 욕구를 충족합니다.',
+              process: '컴퓨터 공학 관련 전공, 프로그래밍 언어 및 기술 스택 학습, 프로젝트 경험 쌓기.' },
+            { id: 19, name: '사진작가', needs: [4, 5],
+              reason: '사진작가는 정해진 규칙 없이 자유롭게 피사체를 탐색하고, 새로운 시각으로 세상을 담아내며 자유와 즐거움의 욕구를 느낍니다.',
+              process: '사진학과 전공, 독학 및 스튜디오 경험, 개인 포트폴리오 제작.' },
+            { id: 20, name: '여행 가이드', needs: [4, 5, 2],
+              reason: '여행 가이드는 새로운 장소를 탐험하며 자유와 즐거움을 느끼고, 사람들과 소통하며 관계를 맺는 사랑의 욕구를 동시에 만족시킵니다.',
+              process: '관광학과 전공, 가이드 자격증 취득, 다양한 여행 경험.' },
+
+            // 즐거움의 욕구 (재미, 호기심, 몰입)
+            { id: 21, name: '게임 개발자', needs: [5, 4],
+              reason: '게임 개발자는 재미있는 콘텐츠를 만들고 새로운 기술에 도전하는 과정에서 즐거움과 자유의 욕구를 크게 느낄 수 있습니다.',
+              process: '컴퓨터 공학 또는 게임 관련 학과 전공, 프로그래밍 언어(C++, Python 등) 학습, 게임 엔진(Unity, Unreal) 숙달.' },
+            { id: 22, name: '예술가', needs: [5, 4],
+              reason: '예술가는 창작 활동을 통해 자신의 호기심을 마음껏 발휘하고 즐거움을 느끼며, 자유로운 방식으로 일하며 자신을 표현합니다.',
+              process: '미술, 음악 등 관련 학과 전공, 꾸준한 창작 활동, 전시회 또는 공연.' },
+            { id: 23, name: '유튜버/스트리머', needs: [5, 3],
+              reason: '유튜버나 스트리머는 자신이 좋아하는 콘텐츠를 만들고 사람들에게 영향력을 행사하며 즐거움과 힘의 욕구를 동시에 충족합니다.',
+              process: '특별한 학력보다는 콘텐츠 기획력, 편집 기술, 소통 능력이 중요.' },
+            { id: 24, name: 'PD (방송 제작자)', needs: [5, 3],
+              reason: 'PD는 재미있는 프로그램을 기획하고 제작하는 과정에서 즐거움을 느끼고, 방송을 통해 사회에 영향력을 행사하며 힘의 욕구를 만족시킵니다.',
+              process: '언론정보학, 영상학과 등 관련 전공, 방송사 공채 시험 준비.' },
+            { id: 25, name: '요리사', needs: [5],
+              reason: '요리사는 새로운 레시피를 개발하고 맛있는 음식을 만드는 과정에서 즐거움을 느낍니다. 창의적인 요리로 사람들을 행복하게 합니다.',
+              process: '요리학원 수강, 요리 관련 자격증 취득, 외식업계 실무 경험.' }
+        ];
+
+        // 각 욕구에 대한 설명을 정의합니다.
+        const needDescriptions = {
+            1: "규칙적이고 안정적인 환경에서 일하는 것을 선호합니다. 재정적인 안정과 예측 가능한 생활을 중요하게 생각하는 직업입니다.",
+            2: "다른 사람들과 관계를 맺고, 돕고, 소통하는 것을 즐기는 직업입니다. 사람들과의 유대감을 중요시합니다.",
+            3: "주도적으로 일을 이끌고, 영향력을 발휘하며, 자신의 성취를 인정받는 것을 좋아하는 직업입니다. 리더십이 요구됩니다.",
+            4: "자율성을 가지고 자유롭게 일하며, 정해진 틀에 얽매이지 않고 창의적으로 문제를 해결하는 직업입니다.",
+            5: "새로운 것을 배우고 탐구하며, 재미와 흥미를 느끼는 일을 통해 만족을 얻는 직업입니다. 호기심이 많고 몰입도가 높습니다."
+        };
+
+        const firstPrioritySelect = document.getElementById('first-priority');
+        const secondPrioritySelect = document.getElementById('second-priority');
+        const thirdPrioritySelect = document.getElementById('third-priority');
+        const recommendButton = document.getElementById('recommend-btn');
+        const resultContainer = document.getElementById('result-container');
+        const recommendationList = document.getElementById('recommendation-list');
+        const modalContainer = document.getElementById('modal-container');
+        const modalMessage = document.getElementById('modal-message');
+
+        // 각 순위 선택 상자의 옵션을 업데이트하는 함수
+        function updateOptions() {
+            const selected1 = firstPrioritySelect.value;
+            const selected2 = secondPrioritySelect.value;
+            const selected3 = thirdPrioritySelect.value;
+
+            // 2순위 옵션 업데이트
+            secondPrioritySelect.innerHTML = '<option value="">선택하세요</option>';
+            if (selected1) {
+                for (const value in needDescriptions) {
+                    if (value !== selected1) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = `${value}. ${getNeedName(value)}`;
+                        secondPrioritySelect.appendChild(option);
+                    }
+                }
+            }
+            if (selected2) secondPrioritySelect.value = selected2;
+
+            // 3순위 옵션 업데이트
+            thirdPrioritySelect.innerHTML = '<option value="">선택하세요</option>';
+            if (selected1 && selected2) {
+                for (const value in needDescriptions) {
+                    if (value !== selected1 && value !== selected2) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = `${value}. ${getNeedName(value)}`;
+                        thirdPrioritySelect.appendChild(option);
+                    }
+                }
+            }
+            if (selected3) thirdPrioritySelect.value = selected3;
+
+            // 1, 2, 3순위가 모두 선택되었을 때만 버튼 활성화
+            if (selected1 && selected2 && selected3) {
+                recommendButton.disabled = false;
+            } else {
+                recommendButton.disabled = true;
+            }
+        }
+
+        // 욕구 번호에 따른 이름을 반환하는 헬퍼 함수
+        function getNeedName(needId) {
+            switch(parseInt(needId)) {
+                case 1: return '생존의 욕구';
+                case 2: return '사랑의 욕구';
+                case 3: return '힘의 욕구';
+                case 4: return '자유의 욕구';
+                case 5: return '즐거움의 욕구';
+                default: return '';
+            }
+        }
+
+        // 직업 추천 로직
+        function recommendJob() {
+            const firstPriority = parseInt(firstPrioritySelect.value);
+            const secondPriority = parseInt(secondPrioritySelect.value);
+            const thirdPriority = parseInt(thirdPrioritySelect.value);
+
+            if (!firstPriority || !secondPriority || !thirdPriority) {
+                showMessage('1, 2, 3순위 욕구를 모두 선택해주세요.');
+                return;
+            }
+
+            // 욕구 점수 계산
+            const recommendedJobs = jobData.map(job => {
+                let score = 0;
+                if (job.needs.includes(firstPriority)) score += 3;
+                if (job.needs.includes(secondPriority)) score += 2;
+                if (job.needs.includes(thirdPriority)) score += 1;
+                return { ...job, score };
+            });
+
+            // 점수가 높은 순으로 정렬
+            recommendedJobs.sort((a, b) => b.score - a.score);
+
+            // 점수가 0점인 직업은 제외
+            const filteredJobs = recommendedJobs.filter(job => job.score > 0);
+
+            // 추천 결과 표시
+            displayRecommendations(filteredJobs);
+        }
+
+        // 결과를 화면에 표시하는 함수
+        function displayRecommendations(jobs) {
+            recommendationList.innerHTML = ''; // 기존 목록 초기화
+            if (jobs.length > 0) {
+                const uniqueJobs = new Set(); // 중복 제거를 위한 Set
+                jobs.forEach(job => {
+                    // 점수가 0점 이상인 직업만 표시
+                    if (job.score > 0 && !uniqueJobs.has(job.name)) {
+                        uniqueJobs.add(job.name);
+                        const jobDiv = document.createElement('div');
+                        jobDiv.className = 'p-4 bg-gray-50 rounded-lg mb-3 job-item';
+                        jobDiv.innerHTML = `
+                            <details class="group cursor-pointer">
+                                <summary class="flex justify-between items-center text-lg font-semibold text-gray-800 transition-all duration-300 group-hover:text-blue-600">
+                                    <span>${job.name}</span>
+                                    <span class="text-sm font-semibold text-gray-500">
+                                        관련 욕구: ${job.needs.map(id => getNeedName(id)).join(', ')}
+                                    </span>
+                                </summary>
+                                <div class="mt-4 p-4 bg-white rounded-md border border-gray-200">
+                                    <h4 class="text-md font-bold text-gray-700 mb-2">추천 이유</h4>
+                                    <p class="text-gray-600 mb-4">${job.reason}</p>
+                                    <h4 class="text-md font-bold text-gray-700 mb-2">직업을 가지는 과정</h4>
+                                    <p class="text-gray-600">${job.process}</p>
+                                </div>
+                            </details>
+                        `;
+                        recommendationList.appendChild(jobDiv);
+                    }
+                });
+            } else {
+                recommendationList.innerHTML = '<p class="text-center text-gray-500">선택하신 욕구에 맞는 직업을 찾지 못했습니다.</p>';
+            }
+
+            resultContainer.classList.remove('hidden');
+        }
+
+        // 메시지 모달을 표시하는 함수
+        function showMessage(message) {
+            modalMessage.textContent = message;
+            modalContainer.classList.remove('hidden');
+        }
+
+        // 모달을 닫는 함수
+        function closeModal() {
+            modalContainer.classList.add('hidden');
+        }
+
+        // 페이지 로드 시 초기 옵션 설정
+        window.onload = () => {
+            updateOptions();
+        };
+
+    </script>
+</body>
+</html>
